@@ -14,13 +14,15 @@ Environment=KEYCHAIN_ENV=%h/.keychain/%l-sh
 Environment=AUTOSSH_GATETIME=0
 EnvironmentFile=%h/.config/autotunnel/%i.conf
 # -M 0 disables only autossh's monitor port (NOT ssh ControlMaster); liveness comes
-# from ServerAliveInterval in ~/.ssh/config. ControlMaster/ControlPath are left to
-# ~/.ssh/config on purpose, so the tunnel acts as mux master for other ssh sessions.
+# from ServerAliveInterval in ~/.ssh/config. ControlMaster=yes (never auto): as a mux
+# client, ssh -N hands the -D forward to a foreign master and exits 0, so the port then
+# dies with that master. With yes the tunnel is the master, or runs unmultiplexed if
+# another master already holds ControlPath (from ~/.ssh/config).
 # ($$ = shell variable, expanded by sh, not by systemd)
 ExecStart=/bin/sh -c '\
     if [ -n "$$KEYCHAIN_ENV" ]; then . "$$KEYCHAIN_ENV" || exit 1; fi; \
     exec /usr/bin/autossh -M 0 -N \
-        -o ExitOnForwardFailure=yes -o BatchMode=yes \
+        -o ExitOnForwardFailure=yes -o BatchMode=yes -o ControlMaster=yes \
         $$SSH_OPTS -D "$$LISTEN" "$$DEST"'
 Restart=always
 RestartSec=10

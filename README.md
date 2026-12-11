@@ -55,16 +55,18 @@ One file per tunnel: `~/.config/autotunnel/NAME.conf` (see `examples/example.con
     DEST=user@jumphost.example.com
     # SSH_OPTS="-p 2222"   # optional extra ssh args
 
-runs (after sourcing the keychain env, see below) `autossh -M 0 -N -o ExitOnForwardFailure=yes -o BatchMode=yes $SSH_OPTS -D $LISTEN $DEST`.
+runs (after sourcing the keychain env, see below) `autossh -M 0 -N -o ExitOnForwardFailure=yes -o BatchMode=yes -o ControlMaster=yes $SSH_OPTS -D $LISTEN $DEST`.
 After editing a conf: `autotunnel restart NAME`.
 
 ## Notes
 
-- `ControlMaster`, `ControlPath`, `ServerAliveInterval` are **not** overridden; they come
-  from `~/.ssh/config`, so a tunnel acts as the mux master for other ssh sessions to the
-  same host. `-M 0` only disables autossh's monitor port, not ssh multiplexing.
+- `ControlPath` and `ServerAliveInterval` come from `~/.ssh/config`. `ControlMaster` is forced
+  to `yes`, so a tunnel acts as the mux master for other ssh sessions to the same host.
+  `-M 0` only disables autossh's monitor port, not ssh multiplexing.
 - When a tunnel restarts, sessions multiplexed over it drop too. If a master for the host
-  already exists when the tunnel starts, the tunnel attaches to it as a mux client.
+  already exists when the tunnel starts, the tunnel runs without multiplexing. It never
+  attaches as a mux client: then the foreign master would own the SOCKS port, and the
+  tunnel would exit 0 and restart in a loop.
 - `BatchMode=yes`: ssh never asks for a password or passphrase. Auth must work through
   the ssh-agent or an unencrypted key.
 
